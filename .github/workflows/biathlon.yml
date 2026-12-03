@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '0 7 * * *'
   workflow_dispatch:
+    inputs:
+      test_message:
+        description: Send a one-time Telegram test message
+        type: boolean
+        default: false
 
 jobs:
   send-schedule:
@@ -23,7 +28,30 @@ jobs:
       - name: Install dependencies
         run: pip install biathlonresults==0.1.1 requests
 
+      - name: Send test message
+        if: ${{ inputs.test_message == true }}
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+          try:
+              response = requests.post(
+                  f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage",
+                  json={"chat_id": os.environ["CHAT_ID"], "text": "✅ Проверка: бот работает! Дальше буду присылать только расписание гонок."},
+                  timeout=30,
+              )
+          except requests.RequestException:
+              raise SystemExit("Telegram test failed: network error") from None
+          if not response.ok or not response.json().get("ok"):
+              raise SystemExit(f"Telegram test failed: HTTP {response.status_code}")
+          print("Test message sent successfully.")
+          PY
+
       - name: Send schedule
+        if: ${{ inputs.test_message != true }}
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
