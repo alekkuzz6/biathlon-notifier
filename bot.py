@@ -81,7 +81,7 @@ def notify(key, message, deadline=None):
 
 
 def main():
-    dry_run = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    dry_run = os.environ.get("GITHUB_EVENT_NAME") != "schedule"
     entered = datetime.now(MSK)
     morning = datetime.combine(entered.date(), wall_time(10), MSK)
     events = biathlonresults.events("2627", level=biathlonresults.consts.LevelType.BMW_IBU_WC)
