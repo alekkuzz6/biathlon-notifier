@@ -1,58 +1,30 @@
-
 name: Biathlon Schedule
 
 on:
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '0 7 * 1-4,11-12 *'
+    - cron: '2-57/5 * * 1-4,11-12 *'
   workflow_dispatch:
-    inputs:
-      test_message:
-        description: Send a one-time Telegram test message
-        type: boolean
-        default: false
+
+permissions:
+  contents: read
 
 jobs:
   send-schedule:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-
+    timeout-minutes: 9
+    permissions:
+      contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      - name: Install dependencies
-        run: pip install biathlonresults==0.1.1 requests
-
-      - name: Send test message
-        if: ${{ inputs.test_message == true }}
+      - run: pip install biathlonresults==0.1.1 requests
+      - run: python bot.py
         env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-        run: |
-          python - <<'PY'
-          import os
-          import requests
-          try:
-              response = requests.post(
-                  f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage",
-                  json={"chat_id": os.environ["CHAT_ID"], "text": "✅ Проверка: бот работает! Дальше буду присылать только расписание гонок."},
-                  timeout=30,
-              )
-          except requests.RequestException:
-              raise SystemExit("Telegram test failed: network error") from None
-          if not response.ok or not response.json().get("ok"):
-              raise SystemExit(f"Telegram test failed: HTTP {response.status_code}")
-          print("Test message sent successfully.")
-          PY
-
-      - name: Send schedule
-        if: ${{ inputs.test_message != true }}
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-        run: python bot.py
+          GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+          BOT_TOKEN: ${{ github.event_name == 'schedule' && secrets.BOT_TOKEN || '' }}
+          CHAT_ID: ${{ github.event_name == 'schedule' && secrets.CHAT_ID || '' }}
