@@ -11,6 +11,7 @@ MSK = ZoneInfo("Europe/Moscow")
 LEAD = timedelta(minutes=10)
 GRACE = timedelta(seconds=60)
 LOOKAHEAD = timedelta(minutes=6)
+UPCOMING_STATUSES = {"SCHEDULED", "RESCHEDULED", "GETTING_READY"}
 
 DISCIPLINES = {
     "SP": "Спринт",
@@ -35,12 +36,12 @@ def competitions(event_id):
         status = str(race.get("ScheduleStatus") or "").upper()
         if not (discipline and gender and race.get("StartTime")):
             continue
-        if status not in {"SCHEDULED", "RESCHEDULED", "GETTING_READY"}:
+        if "CANCEL" in status or status == "POSTPONED":
             continue
         start = datetime.fromisoformat(race["StartTime"].replace("Z", "+00:00"))
         if start.tzinfo is None:
             raise ValueError("IBU start time has no timezone")
-        races.append((start.astimezone(MSK), race_id, f"{discipline} / {gender}"))
+        races.append((start.astimezone(MSK), race_id, f"{discipline} / {gender}", status))
     return races
 
 
@@ -91,26 +92,34 @@ def main():
         event_id = event["EventId"]
         if "SWRLCP" not in event_id:
             continue
-        for start, race_id, label in competitions(event_id):
+        for start, race_id, label, status in competitions(event_id):
             if start.date() == entered.date():
-                today.append((start, label))
-            if entered - GRACE < start - LEAD <= entered + LOOKAHEAD:
+                today.append((start, label, status))
+            if status in UPCOMING_STATUSES and entered - GRACE < start - LEAD <= entered + LOOKAHEAD:
                 upcoming.append((start, race_id, event_id))
 
     if dry_run:
-        print(f"IBU check passed. Today's eligible races: {len(today)}.")
+        eligible = sum(status in UPCOMING_STATUSES for _, _, status in today)
+        print(f"IBU check passed. Today's eligible races: {eligible}.")
         return
-    if today and morning <= entered < morning + timedelta(hours=1):
-        message = "\n".join(f"{label} / {start:%H:%M}" for start, label in sorted(today))
-        notify(f"morning/{entered.date()}", message, morning + timedelta(hours=1))
+    if today:
+        first_start = min(start for start, _, _ in today)
+        if morning <= entered < first_start:
+            lines = [
+                f"{label} / {start:%H:%M}"
+                for start, label, status in sorted(today)
+                if status in UPCOMING_STATUSES
+            ]
+            if lines:
+                notify(f"morning/{entered.date()}", "\n".join(lines), first_start)
 
     for start, race_id, event_id in sorted(upcoming):
         due = start - LEAD
         time.sleep(max(0, (due - datetime.now(MSK)).total_seconds()))
         if datetime.now(MSK) >= due + GRACE:
             continue
-        for updated, updated_id, label in competitions(event_id):
-            if updated_id != race_id:
+        for updated, updated_id, label, status in competitions(event_id):
+            if updated_id != race_id or status not in UPCOMING_STATUSES:
                 continue
             updated_due = updated - LEAD
             if updated_due <= datetime.now(MSK) < updated_due + GRACE:
