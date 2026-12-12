@@ -31,9 +31,10 @@ jobs:
             echo 'One or more required GitHub secrets are missing.'
             exit 1
           fi
-          payload=$(jq -cn '{secrets: {BOT_TOKEN: {type:"secret_text",text:env.BOT_TOKEN}, CHAT_ID: {type:"secret_text",text:env.CHAT_ID}}}')
-          unset BOT_TOKEN CHAT_ID
-          if ! "$RUNNER_TEMP/cli/node_modules/.bin/cf" workers secrets bulk-edit --worker biathlon-notifier --body "$payload" >/dev/null 2>&1; then
+          if ! result=$(jq -cn '{secrets: {BOT_TOKEN: {type:"secret_text",text:env.BOT_TOKEN}, CHAT_ID: {type:"secret_text",text:env.CHAT_ID}}}' |
+            env -u BOT_TOKEN -u CHAT_ID "$RUNNER_TEMP/cli/node_modules/.bin/cf" workers secrets bulk-edit --worker biathlon-notifier --file /dev/stdin 2>&1); then
+            code=$(printf '%s' "$result" | sed -nE 's/.*\[code: ([0-9]{3,6})\].*/\1/p' | head -1)
+            if [[ -n "$code" ]]; then echo "Cloudflare error code: $code"; fi
             echo 'Cloudflare rejected the transfer or could not be reached.'
             exit 1
           fi
