@@ -47,13 +47,14 @@ jobs:
             echo 'One or more required GitHub secrets are missing.'
             exit 1
           fi
-          payload=$(jq -cn '{secrets: {BOT_TOKEN: {name:"BOT_TOKEN",type:"secret_text",text:env.BOT_TOKEN}, CHAT_ID: {name:"CHAT_ID",type:"secret_text",text:env.CHAT_ID}}}')
-          unset BOT_TOKEN CHAT_ID
-          if ! result=$("$RUNNER_TEMP/cli/node_modules/.bin/cf" workers secrets bulk-edit --worker biathlon-notifier --body "$payload" 2>&1); then
-            for marker in '10000' '10001' '9109' '401' '403' '404' '400' 'Authentication' 'Invalid' 'permission' 'account' 'token' 'fetch failed' 'not found' 'No such' 'ERR_' 'EACCES' 'ENOENT' 'Error'; do
-              if [[ "$result" == *"$marker"* ]]; then echo "Diagnostic category: $marker"; fi
-            done
-            echo 'Cloudflare rejected the transfer or could not be reached.'
-            exit 1
-          fi
-          echo 'Cloudflare accepted the secret update.'
+          for name in BOT_TOKEN CHAT_ID; do
+            value=${!name}
+            if ! result=$(env -u BOT_TOKEN -u CHAT_ID "$RUNNER_TEMP/cli/node_modules/.bin/cf" workers secrets update "$name" --worker biathlon-notifier --type secret_text --text "$value" 2>&1); then
+              for marker in '10000' '10001' '9109' '401' '403' '404' '400'; do
+                if [[ "$result" == *"$marker"* ]]; then echo "Diagnostic category: $marker"; fi
+              done
+              echo "Cloudflare did not accept $name."
+              exit 1
+            fi
+            echo "Cloudflare accepted $name."
+          done
