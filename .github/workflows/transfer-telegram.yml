@@ -18,6 +18,22 @@ jobs:
           node-version: '24'
       - name: Install Cloudflare CLI
         run: npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund cf@1.1.0
+      - name: Check temporary Cloudflare token
+        env:
+          CLOUDFLARE_ACCOUNT_ID: bb0128f7cdb4ede0200a8284307acafe
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set +x
+          set -o pipefail
+          cf="$RUNNER_TEMP/cli/node_modules/.bin/cf"
+          for token_type in user accounts; do
+            if "$cf" "$token_type" tokens verify 2>/dev/null | jq -e '.status == "active"' >/dev/null 2>&1; then
+              echo 'Cloudflare token is active.'
+              exit 0
+            fi
+          done
+          echo 'Cloudflare did not verify the token as active.'
+          exit 1
       - name: Transfer directly to Cloudflare
         env:
           CLOUDFLARE_ACCOUNT_ID: bb0128f7cdb4ede0200a8284307acafe
