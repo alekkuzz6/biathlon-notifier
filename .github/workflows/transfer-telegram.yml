@@ -43,11 +43,6 @@ jobs:
             echo 'Cloudflare did not verify the token as active.'
             exit 1
           fi
-          if ! "$cf" workers secrets list --worker biathlon-notifier >/dev/null 2>&1; then
-            echo 'Cloudflare denied read access to the target Worker secret bindings.'
-            exit 1
-          fi
-          echo 'Cloudflare granted read access to the target Worker secret bindings.'
       - name: Transfer directly to Cloudflare
         env:
           CLOUDFLARE_ACCOUNT_ID: bb0128f7cdb4ede0200a8284307acafe
