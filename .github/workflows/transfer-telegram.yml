@@ -1,0 +1,40 @@
+name: Transfer Telegram secrets to Cloudflare
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/transfer-telegram.yml']
+
+permissions: {}
+
+jobs:
+  transfer:
+    if: github.repository == 'alekkuzz6/biathlon-notifier' && github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Cloudflare CLI
+        run: npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund cf@1.1.0
+      - name: Transfer directly to Cloudflare
+        env:
+          CLOUDFLARE_ACCOUNT_ID: bb0128f7cdb4ede0200a8284307acafe
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          set +x
+          set -o pipefail
+          if [[ -z "$BOT_TOKEN" || -z "$CHAT_ID" || -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo 'One or more required GitHub secrets are missing.'
+            exit 1
+          fi
+          payload=$(jq -cn '{secrets: {BOT_TOKEN: {type:"secret_text",text:env.BOT_TOKEN}, CHAT_ID: {type:"secret_text",text:env.CHAT_ID}}}')
+          unset BOT_TOKEN CHAT_ID
+          if ! "$RUNNER_TEMP/cli/node_modules/.bin/cf" workers secrets bulk-edit --worker biathlon-notifier --body "$payload" >/dev/null 2>&1; then
+            echo 'Cloudflare rejected the transfer or could not be reached.'
+            exit 1
+          fi
+          echo 'Cloudflare accepted the secret update.'
