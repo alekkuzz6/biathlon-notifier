@@ -26,14 +26,23 @@ jobs:
           set +x
           set -o pipefail
           cf="$RUNNER_TEMP/cli/node_modules/.bin/cf"
+          active=false
           for token_type in user accounts; do
             if "$cf" "$token_type" tokens verify 2>/dev/null | jq -e '.status == "active"' >/dev/null 2>&1; then
-              echo 'Cloudflare token is active.'
-              exit 0
+              echo "Cloudflare token is active (scope type: $token_type)."
+              active=true
+              break
             fi
           done
-          echo 'Cloudflare did not verify the token as active.'
-          exit 1
+          if [[ "$active" != true ]]; then
+            echo 'Cloudflare did not verify the token as active.'
+            exit 1
+          fi
+          if ! "$cf" workers secrets list --worker biathlon-notifier >/dev/null 2>&1; then
+            echo 'Cloudflare denied read access to the target Worker secret bindings.'
+            exit 1
+          fi
+          echo 'Cloudflare granted read access to the target Worker secret bindings.'
       - name: Transfer directly to Cloudflare
         env:
           CLOUDFLARE_ACCOUNT_ID: bb0128f7cdb4ede0200a8284307acafe
