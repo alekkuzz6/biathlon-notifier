@@ -31,7 +31,7 @@ jobs:
             echo 'One or more required GitHub secrets are missing.'
             exit 1
           fi
-          if ! result=$(jq -cn '{secrets: {BOT_TOKEN: {type:"secret_text",text:env.BOT_TOKEN}, CHAT_ID: {type:"secret_text",text:env.CHAT_ID}}}' |
+          if ! result=$(jq -cn '{secrets: {BOT_TOKEN: {name:"BOT_TOKEN",type:"secret_text",text:env.BOT_TOKEN}, CHAT_ID: {name:"CHAT_ID",type:"secret_text",text:env.CHAT_ID}}}' |
             env -u BOT_TOKEN -u CHAT_ID "$RUNNER_TEMP/cli/node_modules/.bin/cf" workers secrets bulk-edit --worker biathlon-notifier --file /dev/stdin 2>&1); then
             code=$(printf '%s' "$result" | sed -nE 's/.*\[code: ([0-9]{3,6})\].*/\1/p' | head -1)
             if [[ -n "$code" ]]; then echo "Cloudflare error code: $code"; fi
