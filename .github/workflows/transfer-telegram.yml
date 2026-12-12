@@ -27,7 +27,7 @@ jobs:
           set -o pipefail
           cf="$RUNNER_TEMP/cli/node_modules/.bin/cf"
           active=false
-          for token_type in user accounts; do
+          for token_type in accounts user; do
             if "$cf" "$token_type" tokens verify 2>/dev/null | jq -e '.status == "active"' >/dev/null 2>&1; then
               echo "Cloudflare token is active (scope type: $token_type)."
               active=true
