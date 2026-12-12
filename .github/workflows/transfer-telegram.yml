@@ -26,6 +26,11 @@ jobs:
           set +x
           set -o pipefail
           cf="$RUNNER_TEMP/cli/node_modules/.bin/cf"
+          case "$CLOUDFLARE_API_TOKEN" in
+            cfat_*) echo 'GitHub token format: account.' ;;
+            cfut_*) echo 'GitHub token format: personal.' ;;
+            *) echo 'GitHub token format: unclassified.' ;;
+          esac
           active=false
           for token_type in accounts user; do
             if "$cf" "$token_type" tokens verify 2>/dev/null | jq -e '.status == "active"' >/dev/null 2>&1; then
